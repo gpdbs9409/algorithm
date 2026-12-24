@@ -1,0 +1,50 @@
+name: Sync algorithm solutions
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-study-solutions
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'gpdbs9409/algorithm'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the personal repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+
+      - name: Copy hyeyoon from the study repository
+        shell: bash
+        run: |
+          source_dir="$RUNNER_TEMP/study-source"
+          snapshot_dir="$RUNNER_TEMP/study-snapshot"
+          git clone --quiet --depth=1 --single-branch --branch main \
+            https://github.com/gpdbs9409/Algorithm-study-ANDI.git "$source_dir"
+          mkdir "$snapshot_dir"
+          git -C "$source_dir" archive HEAD hyeyoon | tar -x -C "$snapshot_dir"
+          test -d "$snapshot_dir/hyeyoon"
+          rm -rf -- hyeyoon
+          mv "$snapshot_dir/hyeyoon" hyeyoon
+
+      - name: Publish changes
+        shell: bash
+        run: |
+          git add -A -- hyeyoon
+          if git diff --cached --quiet; then
+            echo "The solutions are already up to date."
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Sync hyeyoon from Algorithm-study-ANDI'
+          git push origin HEAD:main
